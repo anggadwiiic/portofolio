@@ -7,3 +7,11 @@
   --color-foreground: #f5f5f0;
   --color-accent: #b8ff57;
 }
+
+body {
+  @apply bg-canvas font-sans text-foreground;
+}
+
+a {
+  @apply inline-flex min-h-11 items-center text-accent underline underline-offset-4;
+}
