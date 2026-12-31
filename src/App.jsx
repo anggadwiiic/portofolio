@@ -1,29 +1,48 @@
+import Header from './components/layout/Header.jsx'
+import Footer from './components/layout/Footer.jsx'
+import { Container, SectionLabel, Status } from './components/layout/Controls.jsx'
+
 function ProjectList({ page }) {
   return (
-    <nav aria-label={page.label}>
-      <h2 className="mb-3 font-mono">{page.label}</h2>
-      <ul className="space-y-2">
-        {page.links.map(({ name, href }) => <li key={href}><a href={href}>{name}</a></li>)}
-      </ul>
-    </nav>
+    <>
+      <nav id="work" tabIndex={-1} aria-label={page.label} className="verify-links">
+        <SectionLabel>{page.label}</SectionLabel>
+        <ul>
+          {page.links.map(({ name, href }) => <li key={href}><a href={href}>{name}</a></li>)}
+        </ul>
+      </nav>
+      <div id="about" tabIndex={-1}>
+        <SectionLabel>{page.layout.navigation.about}</SectionLabel>
+        <p>{page.about}</p>
+      </div>
+    </>
   )
 }
 
 function CaseStudy({ page }) {
   return (
-    <>
+    <div className="verify-links">
       <p>{page.summary}</p>
       <a href={page.home}>{page.label}</a>
-    </>
+    </div>
   )
 }
 
 export default function App({ page }) {
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-6 py-12">
-      <h1 className="text-3xl font-semibold">{page.name}</h1>
-      <p className="font-mono">{page.role}</p>
-      {page.links ? <ProjectList page={page} /> : <CaseStudy page={page} />}
-    </main>
+    <>
+      <Header layout={page.layout} isCase={!page.links} />
+      <main id="main" tabIndex={-1}>
+        <Container className="section verification">
+          <div>
+            <h1>{page.name}</h1>
+            <p>{page.role}</p>
+            <Status>{page.layout.availability}</Status>
+          </div>
+          {page.links ? <ProjectList page={page} /> : <CaseStudy page={page} />}
+        </Container>
+      </main>
+      <Footer layout={page.layout} />
+    </>
   )
 }
