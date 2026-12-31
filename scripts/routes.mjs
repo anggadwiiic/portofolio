@@ -8,6 +8,16 @@ export function routesFor({ site, projects }, base = '/', origin = '') {
     throw new Error('SITE_ORIGIN must contain only the HTTP(S) origin')
   }
   const home = sitePath(base)
+  const layout = {
+    home, year: new Date().getFullYear(),
+    name: site.name, wordmark: site.shortName, role: site.role,
+    shortRole: site.role.split(' & ')[0],
+    location: site.location, availability: site.availability,
+    navigation: site.navigation, accessibility: site.accessibility,
+    invitation: site.contactHeading, email: site.email,
+    mail: 'mailto:' + site.email + '?subject=' + encodeURIComponent(site.contactSubject),
+    social: site.social,
+  }
   const links = projects.map(({ name, slug }) => ({ name, href: sitePath(base, slug + '/') }))
   const routes = new Map()
   const titles = new Set()
@@ -16,12 +26,13 @@ export function routesFor({ site, projects }, base = '/', origin = '') {
     titles.add(title)
     const path = slug ? '/' + slug + '/' : '/'
     routes.set(path, {
-      title, description, data,
+      title, description, data: { ...data, layout },
       canonical: origin ? origin + sitePath(base, path.slice(1)) : undefined,
     })
   }
   add('', site.title, site.description, {
     name: site.name, role: site.role, label: site.sections.work, links,
+    about: site.aboutHeading,
   })
   for (const project of projects) {
     const { slug, name, descriptor, role, summary } = project

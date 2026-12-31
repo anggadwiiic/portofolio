@@ -27,6 +27,7 @@ test('nested links, assets and optional canonical origin', () => {
   const pages = routesFor(content, '/portfolio/', 'https://example.org')
   for (const [path, page] of pages) {
     assert.equal(page.canonical, 'https://example.org/portfolio' + path)
+    assert.equal(page.data.layout.home, '/portfolio/')
     if (path !== '/') assert.equal(page.data.home, '/portfolio/')
   }
 })
@@ -44,6 +45,14 @@ test('each route renders semantic HTML and a limited hydration payload', async t
   for (const [path, page] of routesFor(content)) {
     const html = await render(template, page)
     assert.match(html, /<html lang="en">/)
+    assert.match(html, /<header\b/)
+    assert.match(html, /<footer id="contact"/)
+    assert.ok(html.includes('href="#main"') && html.includes('id="main"'))
+    assert.ok(html.includes('href="' + page.data.layout.mail + '"'))
+    for (const id of ['work', 'about']) {
+      assert.ok(html.includes('href="/#' + id + '"'))
+      if (path === '/') assert.ok(html.includes('id="' + id + '"'))
+    }
     assert.match(html, /<title>.+<\/title>/)
     assert.match(html, /<meta property="og:description"/)
     assert.doesNotMatch(html, /canonical|resourceStatus|verifiedHrefs|CONTENT\.md|Editorial evidence/)
