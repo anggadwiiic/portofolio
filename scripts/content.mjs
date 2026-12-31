@@ -35,6 +35,11 @@ export function prepareContent(markdown, { release = false, exists = available }
       delete project.cover
     }
     project.media = project.media.filter(item => present(item.src, false))
+    project.sections = project.sections.filter(section => {
+      section.blocks = section.blocks.filter(block => !block.src || present(block.src, false))
+      return section.blocks.length > 0
+    })
+    project.navigation = project.sections.map(({ id, navLabel }) => ({ id, label: navLabel }))
   }
   for (const label of ['LinkedIn', 'GitHub']) {
     if (!site.social.some(item => item.label === label)) blockers.push('unverified contact: ' + label)

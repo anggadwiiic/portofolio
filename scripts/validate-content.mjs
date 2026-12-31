@@ -65,26 +65,75 @@ const siteFields = fields(
       return value
     },
     navigation: fields('work about contact menu'),
-    actions: fields('viewWork getToKnowMe downloadCV backToWork earlierLeadership'),
+    actions: fields('viewWork getToKnowMe downloadCV backToWork'),
     filters: fields('all analysis uiux'),
     sections: fields('portfolio work about leadership education coursework gpa training awards contact'),
-    chapters: fields('overview problem approach example outputs'),
-    caseFacts: fields('role period status context audience scope'),
+    aboutNavigation: fields('about experience education achievements'),
+    caseFacts: fields('role period status type domain tools'),
     accessibility: fields('skipToContent home primaryNavigation openMenu closeMenu filterGroup projectCountOne projectCountOther projectLink aboutNavigation chapterNavigation socialNavigation'),
     lanyard: fields('frontLabel backMonogram pauseLabel enableLabel'),
     portrait: fields('alt', { src: image }),
     cv: asset(/\.pdf$/i),
     social: links,
     skillGroups: list(fields('label', { items: list(text) })),
-    leadership: list(fields('role organization period detail')),
+    leadership: list(fields('role organization period detail visibility')),
     education: fields('institution program period gpa', { coursework: list(text) }),
     training: list(fields('title issuer', { href: optional(url) })),
-    awards: list(fields('recognition title issuer', { year: integer })),
+    awards: list(fields('recognition title issuer visibility', { year: integer })),
   },
 )
 
+const figure = fields('alt', { src: image, caption: optional(text) })
+const points = fields('type', { items: list(text), title: optional(text) })
+const blockReaders = {
+  summary: fields('type'),
+  paragraph: fields('type text', { title: optional(text) }),
+  process: fields('type title label', {
+    steps: list(fields('label text')),
+    takeaway: optional(text),
+  }),
+  list: points,
+  findings: points,
+  metrics: points,
+  image: figure,
+  diagram: figure,
+  resources: fields('type', { links: list(fields('label', { href: url })) }),
+}
+
+function readBlock(value, path) {
+  const type = value?.type
+  requireField(typeof type === 'string' && Object.hasOwn(blockReaders, type), path, 'unsupported block type')
+  return { type, ...blockReaders[type](value, path) }
+}
+
+const section = fields('id title navLabel visibility', { order: integer, blocks: list(readBlock, 0) })
+const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+function readSections(value, path) {
+  const sections = list(section)(value, path)
+  const ids = new Set()
+  const orders = new Set()
+  for (const [i, item] of sections.entries()) {
+    const at = path + '[' + i + ']'
+    requireField(identifier.test(item.id) && !ids.has(item.id), at, 'invalid or duplicate section id')
+    requireField(item.order > 0 && !orders.has(item.order), at, 'invalid or duplicate section order')
+    requireField(['public', 'private', 'pending'].includes(item.visibility), at, 'invalid visibility')
+    requireField(item.visibility !== 'public' || item.blocks.length, at, 'empty public section')
+    ids.add(item.id)
+    orders.add(item.order)
+  }
+  return sections.sort((a, b) => a.order - b.order)
+}
+
+function visibleRecords(records, path) {
+  return records.filter(record => {
+    requireField(['public', 'private'].includes(record.visibility), path, 'invalid visibility')
+    return record.visibility === 'public'
+  }).map(({ visibility, ...record }) => record)
+}
+
 const projectFields = fields(
-  'kind slug name descriptor role period status context audience scope coverLabel card summary problemTitle problem outputTitle output',
+  'kind slug name descriptor role period status context audience scope coverLabel card summary',
   {
     order: integer,
     year: integer,
@@ -93,10 +142,11 @@ const projectFields = fields(
     coverAlt: optional(text),
     pageTitle: optional(text),
     pageDescription: optional(text),
-    approach: list(text),
-    example: fields('title label takeaway', { steps: list(fields('label text')) }),
-    evidence: list(text),
-    media: optional(list(fields('alt', { src: image, caption: optional(text) }), 0), []),
+    type: optional(text),
+    domain: optional(text),
+    tools: optional(list(text)),
+    sections: readSections,
+    media: optional(list(figure, 0), []),
     links,
   },
 )
@@ -106,6 +156,9 @@ export function validateContent(blocks) {
   requireField(sites.length === 1, sites[1]?.location ?? 'CONTENT.md', 'expected exactly one site')
   const { record, location } = sites[0]
   const site = siteFields(record, location)
+  for (const key of ['leadership', 'awards']) {
+    site[key] = visibleRecords(site[key], location + '.' + key)
+  }
   for (const key of ['projectCountOne', 'projectCountOther', 'projectLink']) {
     const token = key === 'projectLink' ? '{project}' : '{count}'
     requireField(site.accessibility[key].includes(token), location + '.accessibility.' + key, 'missing ' + token)
@@ -119,12 +172,11 @@ export function validateContent(blocks) {
     const path = block.location
     requireField(block.record?.kind === 'project', path, 'expected project record')
     const project = projectFields(block.record, path)
-    const { slug, order, categories, example } = project
-    requireField(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug), path, 'invalid slug')
+    const { slug, order, categories } = project
+    requireField(identifier.test(slug), path, 'invalid slug')
     requireField(!slugs.has(slug), path, 'duplicate slug')
     requireField(!orders.has(order), path, 'duplicate order')
     requireField(categories.every(c => ['analysis', 'design', 'research'].includes(c)), path, 'invalid categories')
-    requireField(example.steps.length === 3, path, 'expected three example.steps')
     slugs.add(slug)
     orders.add(order)
     projects.push(project)
@@ -132,14 +184,30 @@ export function validateContent(blocks) {
 
   const policy = location + '.resourceStatus.verifiedHrefs'
   const verified = new Set(list(url, 0)(record.resourceStatus?.verifiedHrefs, policy))
-  const resources = [...site.social, ...site.training, ...projects.flatMap(p => p.links)]
+  const sectionLinks = projects.flatMap(p => p.sections)
+    .filter(item => item.visibility === 'public')
+    .flatMap(item => item.blocks.flatMap(block => block.links ?? []))
+  const resources = [...sectionLinks, ...site.social, ...site.training, ...projects.flatMap(p => p.links)]
   const known = new Set(resources.map(item => item.href).filter(Boolean))
   for (const href of verified) requireField(known.has(href), policy, 'stale verification entry')
 
   const approved = item => verified.has(item.href)
   site.social = site.social.filter(approved)
   for (const course of site.training) if (!approved(course)) delete course.href
-  for (const project of projects) project.links = project.links.filter(approved)
+  for (const project of projects) {
+    project.links = project.links.filter(approved)
+    project.sections = project.sections
+      .filter(item => item.visibility === 'public')
+      .map(({ visibility, ...item }) => {
+        item.blocks = item.blocks.filter(block => {
+          if (block.type !== 'resources') return true
+          block.links = block.links.filter(approved)
+          return block.links.length > 0
+        })
+        return item
+      })
+      .filter(item => item.blocks.length)
+  }
   projects.sort((a, b) => a.order - b.order)
   return { site, projects }
 }
