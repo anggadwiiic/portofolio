@@ -1,0 +1,14 @@
+# Markdown files (case-insensitive)
+*.md
+*.MD
+!README.md
+
+# AI / Agent directories & artifacts
+.agents/
+.codex/
+.claude/
+.cursor/
+.gemini/
+.windsurf/
+.antislop-pixel/
+.aider*
