@@ -2,7 +2,35 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
-import { checkContent, source } from './scripts/content.mjs'
+import { readFile } from 'node:fs/promises'
+import { checkContent, loadContent, source } from './scripts/content.mjs'
+import { routesFor } from './scripts/routes.mjs'
+
+function notFound(res) {
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
+  res.end('Page not found')
+}
+
+function developmentPages(server) {
+  return async (req, res, next) => {
+    const path = req.url.split('?')[0].replace(/\/index\.html$/, '/')
+    if (!['GET', 'HEAD'].includes(req.method) || path.includes('.')) return next()
+    try {
+      const routes = routesFor(loadContent().content, server.config.base, process.env.SITE_ORIGIN)
+      const page = routes.get(path.endsWith('/') ? path : path + '/')
+      if (!page) return notFound(res)
+      const template = await server.transformIndexHtml('/index.html', await readFile('index.html', 'utf8'))
+      const { render } = await server.ssrLoadModule('/src/entry-server.jsx')
+      const html = await render(template, page)
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(html)
+    } catch (error) {
+      console.error(error.message)
+      res.writeHead(500)
+      res.end('Unable to render this page.')
+    }
+  }
+}
 
 function validatePreview() {
   try {
@@ -16,12 +44,19 @@ function validatePreview() {
 
 const contentChecks = {
   name: 'portfolio-content',
-  buildStart() {
-    if (this.meta.watchMode === false) checkContent()
+  configResolved(config) {
+    if (config.command === 'build') checkContent()
   },
   configureServer(server) {
     validatePreview()
     server.watcher.add(source)
+    return () => server.middlewares.use(developmentPages(server))
+  },
+  configurePreviewServer(server) {
+    return () => server.middlewares.use((req, _res, next) => {
+      req.url = req.url.replace(/^\/[a-z0-9-]+(?=\?|$)/, '$&/index.html')
+      next()
+    })
   },
   handleHotUpdate({ file, server }) {
     if (resolve(file) !== source) return
@@ -31,6 +66,7 @@ const contentChecks = {
 }
 
 export default defineConfig({
+  appType: 'mpa',
   plugins: [react(), tailwindcss(), contentChecks],
   publicDir: false,
   build: {
@@ -43,6 +79,7 @@ export default defineConfig({
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
         '**/.git/**', '**/.agents/**', '**/.codex/**', '**/*.[mM][dD]',
         '**/assets/**', '**/scripts/**', '**/tests/**',
+        '**/.build/**',
       ],
     },
   },
