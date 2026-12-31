@@ -12,3 +12,16 @@
 .windsurf/
 .antislop-pixel/
 .aider*
+
+# Local dependencies, build output and deployment settings
+node_modules/
+dist/
+.build/
+.vercel/
+.env
+.env.*
+!.env.example
+npm-debug.log*
+
+# Owner media stays local until reviewed for publication
+/assets/
