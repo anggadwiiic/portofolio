@@ -72,9 +72,11 @@ export default function Header({ layout, isCase }) {
           <span aria-hidden="true" className="menu-lines" />
         </IconButton>
         <div ref={menu} popover="auto" id="mobile-nav">
-          <NavigationLinks layout={layout} active={active} onClick={closeMenu} />
-          <Status>{layout.availability}</Status>
-          {mobileContact}
+          <div className="mobile-nav-inner">
+            <NavigationLinks layout={layout} active={active} onClick={closeMenu} />
+            <Status>{layout.availability}</Status>
+            {mobileContact}
+          </div>
         </div>
       </Container>
     </header>

@@ -62,7 +62,6 @@
 @media (hover: hover) and (pointer: fine) {
   .nav-links a:hover { color: var(--color-foreground); }
 }
-.nav-links a[aria-current] { color: var(--color-accent); text-decoration: underline; text-underline-offset: 5px; }
 .bar-actions { margin-left: auto; gap: 14px; }
 .availability.mono, .section-label {
   display: flex;
@@ -170,8 +169,7 @@
   inset: var(--header-height) 0 auto;
   margin: 0;
   width: 100%;
-  max-height: 0;
-  padding: 0 var(--gutter);
+  padding: 0;
   overflow: hidden;
   border: 0;
   border-bottom: 1px solid transparent;
@@ -179,11 +177,10 @@
   color: var(--color-foreground);
   box-shadow: 0 18px 32px rgb(0 0 0 / 0%);
   backdrop-filter: blur(18px);
+  grid-template-rows: 0fr;
   transform-origin: top center;
   transition:
-    max-height 460ms var(--ease-drawer),
-    padding-top 460ms var(--ease-drawer),
-    padding-bottom 460ms var(--ease-drawer),
+    grid-template-rows 460ms var(--ease-drawer),
     border-color 460ms var(--ease-drawer),
     box-shadow 460ms var(--ease-drawer),
     display 460ms allow-discrete,
@@ -193,13 +190,27 @@
   background: transparent;
 }
 #mobile-nav:popover-open {
-  display: flex;
-  flex-direction: column;
-  max-height: min(380px, calc(100dvh - var(--header-height)));
-  padding: 9px var(--gutter) 24px;
-  overflow: hidden;
+  display: grid;
+  grid-template-rows: 1fr;
+  max-height: calc(100dvh - var(--header-height));
   border-bottom-color: var(--color-seam);
   box-shadow: 0 18px 32px rgb(0 0 0 / 22%);
+}
+.mobile-nav-inner {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--gutter);
+  transform: translateY(-10px);
+  transition:
+    padding-top 460ms var(--ease-drawer),
+    padding-bottom 460ms var(--ease-drawer),
+    transform 460ms var(--ease-drawer);
+}
+#mobile-nav:popover-open .mobile-nav-inner {
+  padding: 9px var(--gutter) 24px;
+  transform: translateY(0);
 }
 @media (height < 420px) {
   #mobile-nav:popover-open {
@@ -213,12 +224,14 @@
 }
 @starting-style {
   #mobile-nav:popover-open {
-    max-height: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-    overflow: hidden;
+    grid-template-rows: 0fr;
     border-bottom-color: transparent;
     box-shadow: 0 18px 32px rgb(0 0 0 / 0%);
+  }
+  #mobile-nav:popover-open .mobile-nav-inner {
+    padding-top: 0;
+    padding-bottom: 0;
+    transform: translateY(-10px);
   }
 }
 #mobile-nav .nav-links {
@@ -241,11 +254,6 @@
 #mobile-nav .nav-links a:focus-visible { color: var(--color-accent); }
 @media (hover: hover) and (pointer: fine) {
   #mobile-nav .nav-links a:hover { color: var(--color-accent); }
-}
-#mobile-nav .nav-links a[aria-current] {
-  color: var(--color-accent);
-  text-decoration: underline;
-  text-underline-offset: 5px;
 }
 #mobile-nav .availability {
   width: 100%;
@@ -279,6 +287,10 @@
     color var(--time-nav) var(--ease-settle),
     box-shadow var(--time-contact) var(--ease-settle);
 }
+#mobile-nav .action { transition-delay: 0ms, 0ms, 0ms, 0ms; }
+#mobile-nav .availability { transition-delay: 35ms, 35ms, 0ms, 0ms; }
+#mobile-nav .nav-links a:nth-child(2) { transition-delay: 70ms, 70ms, 0ms, 0ms; }
+#mobile-nav .nav-links a:nth-child(1) { transition-delay: 105ms, 105ms, 0ms, 0ms; }
 #mobile-nav:popover-open .nav-links a,
 #mobile-nav:popover-open .availability,
 #mobile-nav:popover-open .action {
