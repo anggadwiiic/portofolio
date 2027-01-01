@@ -23,5 +23,5 @@ dist/
 !.env.example
 npm-debug.log*
 
-# Owner media stays local until reviewed for publication
+references/
 /assets/
