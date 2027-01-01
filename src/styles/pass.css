@@ -58,9 +58,10 @@
   justify-content: space-between;
   padding: 5.6cqi 6.54cqi 0;
   color: var(--color-muted);
-  font-size: max(9px, 4.2cqi);
+  font-size: max(6.5px, 4.2cqi);
   line-height: 1.2;
   letter-spacing: .075em;
+  white-space: nowrap;
 }
 .pass-label::after {
   content: "";
@@ -92,7 +93,7 @@
 }
 .pass-face .pass-role {
   color: var(--color-accent);
-  font-size: max(9px, 4.67cqi);
+  font-size: max(6.5px, 4.5cqi);
   line-height: 1.1;
   margin-top: 2.34cqi;
 }
@@ -116,14 +117,36 @@
 }
 
 @media (width <= 860px) {
-  .hero-grid:has(.static-pass) .hero-copy { padding-bottom: 24px; }
   .static-pass {
-    --pass-width: clamp(184px, 50vw, 214px);
+    --pass-width: clamp(166px, 23vw, 195px);
     --ribbon-width: 18px;
-    --ribbon-length: clamp(48px, 12vw, 80px);
-    margin-bottom: clamp(72px, 12vw, 96px);
+    --ribbon-length: clamp(92px, 14vw, 132px);
+    margin-bottom: 14px;
   }
-  .pass-ribbon, .pass-scene { mask-image: linear-gradient(transparent, black 10px); }
+  .pass-motion {
+    display: none;
+  }
+}
+
+@media (width <= 620px) {
+  .static-pass {
+    --pass-width: clamp(110px, 34.4vw, 156px);
+    --ribbon-width: 16px;
+    --ribbon-length: clamp(44px, 13.5vw, 68px);
+    margin-right: 2px;
+    margin-bottom: 4px;
+  }
+  .pass-art {
+    aspect-ratio: .64;
+    border-radius: 14px;
+  }
+  .pass-face .pass-label {
+    padding: 6.5cqi 6.5cqi 0;
+    letter-spacing: .04em;
+  }
+  .pass-face figcaption {
+    margin: 5cqi 6.5cqi 0;
+  }
 }
 
 @property --pass-color {

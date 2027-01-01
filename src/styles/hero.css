@@ -4,12 +4,12 @@
 
 /* Start the shared entrance with the first styled frame, independently of GSAP. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  body:has(.hero) :is(.masthead, .hero-copy) {
+  body:has(.hero) :is(.masthead, .hero-head, .hero-body) {
     transition: opacity 880ms var(--ease-settle), transform 880ms var(--ease-settle),
       filter 880ms var(--ease-settle);
   }
   @starting-style {
-    body:has(.hero):not(:has(:target)) :is(.masthead, .hero-copy) {
+    body:has(.hero):not(:has(:target)) :is(.masthead, .hero-head, .hero-body) {
       opacity: .65;
       transform: translateY(14px);
       filter: blur(4px);
@@ -23,16 +23,31 @@
 .hero-grid {
   display: grid;
   grid-template-columns: 68% 32%;
-  min-height: min(calc(100svh - var(--header-height)), 1050px);
-  align-items: center;
+  grid-template-rows: 1fr auto auto 1fr;
+  min-height: min(calc(100svh - var(--header-height)), 1008px);
 }
-.hero-copy {
-  container-type: inline-size;
-  padding-block: clamp(28px, 4svh, 54px);
+.hero-head {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  padding-top: clamp(24px, 3svh, 40px);
+  position: relative;
+  z-index: 2;
+}
+.hero-body {
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
+  padding-bottom: clamp(28px, 4svh, 54px);
+  position: relative;
+  z-index: 2;
 }
 .lanyard-slot {
+  grid-column: 2;
+  grid-row: 1 / -1;
   align-self: stretch;
   position: relative;
+  z-index: 1;
 }
 .hero .hero-label {
   display: flex;
@@ -45,6 +60,7 @@
 }
 .hero-label::before {
   content: "";
+  flex: none;
   width: 7px;
   height: 7px;
   background: var(--color-accent);
@@ -52,43 +68,49 @@
   box-shadow: 0 0 0 4px var(--color-tint), 0 0 14px rgb(184 255 87 / 45%);
 }
 #identity {
-  font-optical-sizing: none;
-  font-size: min(17.25cqi, 17svh);
+  font-optical-sizing: auto;
+  font-size: clamp(92px, 11.25vw, 170px);
   font-weight: var(--font-weight-semibold);
-  line-height: .88;
-  letter-spacing: var(--tracking-heading);
+  line-height: .81;
+  letter-spacing: -.034em;
   text-transform: uppercase;
 }
 .identity-line { display: block; }
 .surname {
   display: flex;
   align-items: center;
-  gap: .19em;
+  gap: .16em;
+}
+.given-word, .surname > span:first-child, .role-word {
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 .name-rule {
   flex: 1;
-  height: .055em;
+  min-width: 12px;
+  height: .052em;
   border-radius: .04em;
   background-color: var(--color-accent);
   transform-origin: left;
 }
-.analyst, .designer {
+.hero-role {
   color: var(--color-accent);
-  line-height: .98;
+  font-size: .60em;
+  line-height: 1;
   letter-spacing: -.04em;
+  margin-top: .16em;
+  white-space: nowrap;
+  width: max-content;
 }
-.analyst { font-size: .675em; margin-top: .17em; }
-.designer { font-size: .60em; }
 .hero-intro {
-  margin-top: clamp(22px, 2.4vw, 38px);
-  max-width: clamp(520px, 45vw, 640px);
-  font-size: clamp(16px, 1.14vw, 18px);
+  margin-top: clamp(24px, 2.6vw, 38px);
+  max-width: clamp(520px, 46vw, 660px);
+  font-size: clamp(15px, 1.14vw, 17.5px);
   font-weight: var(--font-weight-light);
   line-height: var(--leading-copy);
   letter-spacing: -.012em;
   text-wrap: pretty;
 }
-.hero .availability { display: none; }
 .intro-phrase {
   --highlight: transparent;
   padding-block: .06em .1em;
@@ -130,22 +152,125 @@
   .hero-actions .secondary:hover { border-color: var(--color-accent); color: var(--color-accent); }
 }
 .hero-actions .action:active { transform: translateY(1px); }
+
 @media (height < 800px) and (width > 860px) {
-  .hero .hero-label { margin-bottom: 24px; }
+  .hero .hero-label { margin-bottom: 22px; }
   .hero-intro, .hero-actions { margin-top: 24px; }
-  #identity { font-size: min(17.25cqi, max(14cqi, 17.8svh)); }
+  #identity { font-size: min(clamp(92px, 11.25vw, 170px), 19.6svh); }
 }
+
+@media (width <= 1120px) and (width > 860px) {
+  .hero-role {
+    font-size: .575em;
+  }
+}
+
 @media (width <= 860px) {
-  .hero-grid { grid-template-columns: 100%; min-height: auto; }
-  .hero-copy { padding-block: clamp(40px, 8vw, 68px) clamp(56px, 11vw, 100px); }
-  #identity { font-size: 17.25cqi; }
-  .hero .availability { display: flex; max-width: none; margin-top: 16px; }
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    min-height: auto;
+    column-gap: clamp(12px, 3vw, 28px);
+    align-items: start;
+  }
+  .hero-head {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: clamp(32px, 6vw, 56px);
+  }
+  .lanyard-slot {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: stretch;
+  }
   .lanyard-slot:empty { display: none; }
+  .hero-body {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-bottom: clamp(44px, 8vw, 72px);
+  }
+  #identity {
+    font-size: clamp(60px, 10vw, 88px);
+    line-height: .84;
+  }
+  .hero-role {
+    font-size: .68em;
+    line-height: .96;
+    white-space: normal;
+    width: auto;
+    margin-top: .14em;
+  }
+  .hero-intro {
+    max-width: 560px;
+    font-size: 15.5px;
+    margin-top: clamp(22px, 4vw, 32px);
+  }
+  .hero-actions {
+    margin-top: clamp(20px, 3.5vw, 28px);
+  }
 }
+
 @media (width <= 620px) {
-  .hero-actions .action { min-height: 48px; padding-inline: 10px; }
-  .hero-intro { font-weight: var(--font-weight-normal); }
+  .hero-grid {
+    column-gap: clamp(6px, 2vw, 14px);
+  }
+  .hero-head {
+    padding-top: 34px;
+  }
+  .hero .hero-label {
+    margin-bottom: 14px;
+  }
+  #identity {
+    font-size: clamp(35px, 10.9vw, 62px);
+    line-height: .86;
+    letter-spacing: -.038em;
+  }
+  .given-word, .role-word {
+    display: block;
+  }
+  .surname {
+    gap: .1em;
+  }
+  .name-rule {
+    min-width: 8px;
+    max-width: 48px;
+  }
+  .hero-role {
+    font-size: .725em;
+    line-height: .94;
+    letter-spacing: -.036em;
+    margin-top: .12em;
+  }
+  .hero-intro {
+    max-width: none;
+    font-size: clamp(14.5px, 3.8vw, 16px);
+    font-weight: var(--font-weight-normal);
+    margin-top: 20px;
+  }
+  .hero-actions {
+    gap: 8px;
+    margin-top: 22px;
+  }
+  .hero-actions .action {
+    min-height: 48px;
+    padding-inline: 10px;
+    gap: 5px;
+    font-size: 10px;
+  }
 }
+
 @media (width < 360px) {
-  .hero-actions { flex-direction: column; }
+  #identity {
+    font-size: clamp(33px, 10.6vw, 37px);
+  }
+  .hero-role {
+    font-size: .71em;
+  }
+  .hero-actions {
+    flex-direction: column;
+  }
+  .hero-actions .action {
+    width: 100%;
+    font-size: var(--text-control);
+  }
 }

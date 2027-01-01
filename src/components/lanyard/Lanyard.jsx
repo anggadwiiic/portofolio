@@ -24,7 +24,7 @@ function measure(slot) {
   const center = x + width / 2
   const mobile = matchMedia('(max-width: 860px)').matches
   const right = Math.min(document.documentElement.clientWidth - center - 4, 300)
-  const left = mobile ? right : Math.min(width / 2, right)
+  const left = Math.min(width / 2, right)
   return {
     art, mobile, left, right, width: parseFloat(getComputedStyle(art).width),
     height: parseFloat(getComputedStyle(art).height),

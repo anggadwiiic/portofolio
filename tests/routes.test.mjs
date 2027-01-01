@@ -56,6 +56,10 @@ test('each route renders semantic HTML and a limited hydration payload', async t
     const html = await render(template, page)
     assert.match(html, /<html lang="en">/)
     assert.match(html, /<header\b/)
+    assert.ok(html.includes('aria-label="' + page.data.layout.accessibility.openMenu + '"'))
+    assert.ok(html.includes('aria-expanded="false"'))
+    assert.ok(html.includes('aria-controls="mobile-nav"'))
+    assert.ok(html.includes('popover="auto"') && html.includes('id="mobile-nav"'))
     assert.match(html, /<footer id="contact"/)
     assert.ok(html.includes('href="#main"') && html.includes('id="main"'))
     assert.ok(html.includes('href="' + page.data.layout.mail + '"'))
@@ -74,7 +78,9 @@ test('each route renders semantic HTML and a limited hydration payload', async t
       const intro = main.match(/<p class="hero-intro">([\s\S]+?)<\/p>/)[1]
       assert.equal(intro.replace(/<[^>]*>/g, ''), content.site.hero.join(' '))
       assert.equal(intro.match(/class="intro-phrase"/g)?.length, 4)
-      assert.equal(main.match(/class="identity-line/g)?.length, 4)
+      assert.equal(main.match(/class="identity-line/g)?.length, 3)
+      assert.ok(main.includes(content.site.heroRole))
+      assert.doesNotMatch(main.match(/<section class="hero"[\s\S]+?<\/section>/)[0], /class="availability/)
       assert.match(main, /href="#work"/)
       assert.match(main, /href="#about"/)
       assert.ok(main.includes(content.site.actions.viewWork))
@@ -85,6 +91,8 @@ test('each route renders semantic HTML and a limited hydration payload', async t
         assert.ok(main.includes('src="/media/angga.webp"'))
         assert.ok(main.includes('alt="' + content.site.portrait.alt + '"'))
         assert.ok(main.includes(content.site.lanyard.frontLabel))
+        assert.ok(main.includes('System Analyst'))
+        assert.ok(main.includes('UX Designer'))
         assert.ok(main.includes('draggable="false"'))
       }
     } else {
