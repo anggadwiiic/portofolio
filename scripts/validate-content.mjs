@@ -72,7 +72,7 @@ const siteFields = fields(
     aboutNavigation: fields('about experience education achievements'),
     caseFacts: fields('role period status type domain tools'),
     accessibility: fields('skipToContent home primaryNavigation openMenu closeMenu filterGroup projectCountOne projectCountOther projectLink aboutNavigation chapterNavigation socialNavigation'),
-    lanyard: fields('frontLabel role backMonogram pauseLabel enableLabel'),
+    lanyard: fields('frontLabel role'),
     portrait: fields('alt', { src: image }),
     cv: asset(/\.pdf$/i),
     social: links,

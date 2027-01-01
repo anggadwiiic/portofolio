@@ -40,9 +40,6 @@ export function routesFor({ site, projects }, base = '/', origin = '') {
       pass: site.portrait ? {
         label: site.lanyard.frontLabel,
         role: site.lanyard.role,
-        monogram: site.lanyard.backMonogram,
-        pause: site.lanyard.pauseLabel,
-        enable: site.lanyard.enableLabel,
         src: sitePath(base, portraitPath),
         alt: site.portrait.alt,
       } : null,
