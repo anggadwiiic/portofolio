@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "preview": "vite preview",
     "test": "node --test",
+    "generate:covers": "node scripts/generate-covers.mjs",
     "check": "node scripts/check-content.mjs",
     "check:release": "node scripts/check-content.mjs --release"
   },
@@ -15,17 +16,14 @@
     "@fontsource-variable/dm-sans": "6.0.2",
     "@fontsource/dm-mono": "6.0.1",
     "@phosphor-icons/react": "2.1.10",
-    "@react-three/fiber": "9.8.2",
-    "@react-three/rapier": "2.2.0",
     "gsap": "3.15.1",
-    "meshline": "3.3.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "three": "0.167.1"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-react": "6.4.0",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "vite": "8.4.6"
   }
