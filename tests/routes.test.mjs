@@ -52,7 +52,7 @@ test('each route renders semantic HTML and a limited hydration payload', async t
     assert.ok(html.includes('aria-label="' + page.data.layout.accessibility.openMenu + '"'))
     assert.ok(html.includes('aria-expanded="false"'))
     assert.ok(html.includes('aria-controls="mobile-nav"'))
-    assert.ok(html.includes('popover="auto"') && html.includes('id="mobile-nav"'))
+    assert.ok(html.includes('popover="auto"') && html.includes('id="mobile-nav"') && html.includes('class="mobile-nav-inner"'))
     assert.match(html, /<footer id="contact"/)
     assert.ok(html.includes('href="#main"') && html.includes('id="main"'))
     assert.ok(html.includes('href="' + page.data.layout.mail + '"'))
