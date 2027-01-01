@@ -58,7 +58,7 @@ function fields(keys, extra = {}) {
 
 const links = optional(list(fields('label', { href: url }), 0), [])
 const siteFields = fields(
-  'kind name shortName role location availability contactSubject title description workIntro aboutHeading about contactHeading contactText',
+  'kind name shortName role navRole heroRole location availability contactSubject title description workIntro aboutHeading about contactHeading contactText',
   {
     hero: list(text),
     email(value, path) {
@@ -72,7 +72,7 @@ const siteFields = fields(
     aboutNavigation: fields('about experience education achievements'),
     caseFacts: fields('role period status type domain tools'),
     accessibility: fields('skipToContent home primaryNavigation openMenu closeMenu filterGroup projectCountOne projectCountOther projectLink aboutNavigation chapterNavigation socialNavigation'),
-    lanyard: fields('frontLabel backMonogram pauseLabel enableLabel'),
+    lanyard: fields('frontLabel role backMonogram pauseLabel enableLabel'),
     portrait: fields('alt', { src: image }),
     cv: asset(/\.pdf$/i),
     social: links,

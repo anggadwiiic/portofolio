@@ -13,7 +13,7 @@ export function routesFor({ site, projects }, base = '/', origin = '') {
   const layout = {
     home, year: new Date().getFullYear(),
     name: site.name, wordmark: site.shortName, role: site.role,
-    shortRole: site.role.split(' & ')[0],
+    navRole: site.navRole,
     location: site.location, availability: site.availability,
     navigation: site.navigation, accessibility: site.accessibility,
     invitation: site.contactHeading, email: site.email,
@@ -35,10 +35,11 @@ export function routesFor({ site, projects }, base = '/', origin = '') {
   add('', site.title, site.description, {
     name: site.name, role: site.role, label: site.sections.work, links,
     hero: {
-      eyebrow: site.sections.portfolio, introduction: site.hero,
+      eyebrow: site.sections.portfolio, role: site.heroRole, introduction: site.hero,
       work: site.actions.viewWork, about: site.actions.getToKnowMe,
       pass: site.portrait ? {
         label: site.lanyard.frontLabel,
+        role: site.lanyard.role,
         monogram: site.lanyard.backMonogram,
         pause: site.lanyard.pauseLabel,
         enable: site.lanyard.enableLabel,
