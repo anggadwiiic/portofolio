@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { loadContent, source } from '../scripts/content.mjs'
 import { routesFor, sitePath } from '../scripts/routes.mjs'
@@ -45,11 +43,6 @@ test('each route renders semantic HTML and a limited hydration payload', async t
   })
   t.after(() => server.close())
   const { render } = await server.ssrLoadModule('/src/entry-server.jsx')
-  const { PassFace } = await server.ssrLoadModule('/src/components/home/StaticPass.jsx')
-  const monogram = content.site.lanyard.backMonogram
-  const back = renderToStaticMarkup(createElement(PassFace, { pass: { monogram }, reverse: true }))
-  assert.equal(back.replace(/<[^>]*>/g, ''), monogram)
-  assert.doesNotMatch(back, /<img|<button|<a /)
   const template = await readFile('index.html', 'utf8')
   const urls = [...(await readFile(source, 'utf8')).matchAll(/"href"\s*:\s*"([^"]+)"/g)]
   for (const [path, page] of routesFor(content)) {
@@ -85,9 +78,11 @@ test('each route renders semantic HTML and a limited hydration payload', async t
       assert.match(main, /href="#about"/)
       assert.ok(main.includes(content.site.actions.viewWork))
       assert.ok(main.includes(content.site.actions.getToKnowMe))
-      assert.doesNotMatch(main, /<canvas|pass-reverse/)
+      assert.doesNotMatch(main, /<canvas|pass-reverse|Pause motion|Enable motion|backMonogram/)
       if (content.site.portrait) {
         assert.equal(main.match(/<img\b/g)?.length, 1)
+        assert.ok(main.includes('<svg') && main.includes('class="pass-strap"'))
+        assert.ok(main.includes('pass-stack-one') && main.includes('pass-stack-two'))
         assert.ok(main.includes('src="/media/angga.webp"'))
         assert.ok(main.includes('alt="' + content.site.portrait.alt + '"'))
         assert.ok(main.includes(content.site.lanyard.frontLabel))
