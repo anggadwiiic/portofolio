@@ -1,4 +1,4 @@
-import { appendFile, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
@@ -22,7 +22,6 @@ await build({
 })
 const { render } = await import(pathToFileURL(resolve('.build/server/render.mjs')))
 await build({ base, build: { emptyOutDir: true } })
-await appendFile('dist/licenses.txt', '\n' + await readFile('licenses/react-bits.txt', 'utf8'))
 if (content.site.portrait) {
   const destination = join('dist', portraitPath)
   await mkdir(dirname(destination), { recursive: true })
