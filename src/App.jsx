@@ -1,4 +1,5 @@
 import Header from './components/layout/Header.jsx'
+import Hero from './components/home/Hero.jsx'
 import Footer from './components/layout/Footer.jsx'
 import { Container, SectionLabel, Status } from './components/layout/Controls.jsx'
 
@@ -33,13 +34,18 @@ export default function App({ page }) {
     <>
       <Header layout={page.layout} isCase={!page.links} />
       <main id="main" tabIndex={-1}>
+        {page.links && <Hero page={page} />}
         <Container className="section verification">
-          <div>
-            <h1>{page.name}</h1>
-            <p>{page.role}</p>
-            <Status>{page.layout.availability}</Status>
-          </div>
-          {page.links ? <ProjectList page={page} /> : <CaseStudy page={page} />}
+          {page.links ? <ProjectList page={page} /> : (
+            <>
+              <div>
+                <h1>{page.name}</h1>
+                <p>{page.role}</p>
+                <Status>{page.layout.availability}</Status>
+              </div>
+              <CaseStudy page={page} />
+            </>
+          )}
         </Container>
       </main>
       <Footer layout={page.layout} />

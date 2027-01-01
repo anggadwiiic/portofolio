@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { checkContent, loadContent, source } from './scripts/content.mjs'
-import { routesFor } from './scripts/routes.mjs'
+import { portraitPath, routesFor } from './scripts/routes.mjs'
 
 function notFound(res) {
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
@@ -14,8 +14,16 @@ function notFound(res) {
 function developmentPages(server) {
   return async (req, res, next) => {
     const path = req.url.split('?')[0].replace(/\/index\.html$/, '/')
-    if (!['GET', 'HEAD'].includes(req.method) || path.includes('.')) return next()
+    if (!['GET', 'HEAD'].includes(req.method)) return next()
     try {
+      if (path === '/' + portraitPath) {
+        const { portrait } = loadContent().content.site
+        if (!portrait) return notFound(res)
+        const bytes = await readFile(portrait.src)
+        res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'no-cache' })
+        return res.end(bytes)
+      }
+      if (path.includes('.')) return next()
       const routes = routesFor(loadContent().content, server.config.base, process.env.SITE_ORIGIN)
       const page = routes.get(path.endsWith('/') ? path : path + '/')
       if (!page) return notFound(res)

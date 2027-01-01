@@ -58,8 +58,9 @@ function fields(keys, extra = {}) {
 
 const links = optional(list(fields('label', { href: url }), 0), [])
 const siteFields = fields(
-  'kind name shortName role location availability contactSubject title description hero workIntro aboutHeading about contactHeading contactText',
+  'kind name shortName role location availability contactSubject title description workIntro aboutHeading about contactHeading contactText',
   {
+    hero: list(text),
     email(value, path) {
       requireField(/^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(text(value, path)), path, 'invalid email')
       return value

@@ -55,6 +55,8 @@ for (const [name, change, pattern] of [
   ['empty process', r => processBlock(r[1]).steps = [], /steps/],
   ['step label', r => processBlock(r[1]).steps[0].label = '', /label/],
   ['navigation', r => delete r[0].navigation.menu, /navigation.menu/],
+  ['empty introduction', r => r[0].hero = [], /hero/],
+  ['blank phrase', r => r[0].hero[1] = ' ', /hero/],
   ['accessible placeholder', r => r[0].accessibility.projectLink = 'Open', /projectLink/],
   ['unsafe HTML', r => r[1].summary = '<script>', /summary/],
   ['bad optional field', r => r[1].pageTitle = 123, /pageTitle/],

@@ -4,12 +4,12 @@ export function Container({ children, className = '' }) {
   return <div className={'shell ' + className}>{children}</div>
 }
 
-export function Button({ children, variant = 'primary', ...props }) {
+export function Button({ children, variant = 'primary', icon: Icon = ArrowUpRight, ...props }) {
   const Element = props.href ? 'a' : 'button'
   return (
     <Element className={'action ' + variant} {...props}>
       {children}
-      <ArrowUpRight aria-hidden="true" weight="bold" />
+      <Icon aria-hidden="true" weight="bold" />
     </Element>
   )
 }

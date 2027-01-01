@@ -63,10 +63,11 @@
   color: var(--color-muted);
   transition: color var(--time-nav) var(--ease-settle);
 }
-.nav-links a:is(:hover, :focus-visible, [aria-current]), .brand:hover {
-  color: var(--color-accent);
+.nav-links a:focus-visible { color: var(--color-foreground); }
+@media (hover: hover) and (pointer: fine) {
+  .nav-links a:hover { color: var(--color-foreground); }
 }
-.nav-links [aria-current] { text-decoration: underline; text-underline-offset: 5px; }
+.nav-links a[aria-current] { color: var(--color-accent); text-decoration: underline; text-underline-offset: 5px; }
 .bar-actions { margin-left: auto; gap: 14px; }
 .availability.mono, .section-label {
   display: flex;
@@ -92,6 +93,11 @@
   box-shadow: 0 0 10px rgb(184 255 87 / 60%);
 }
 #about .section-label::before { background: var(--color-orange); box-shadow: none; }
+.masthead .availability::before { animation: availability-pulse 1.9s ease-in-out infinite; }
+@keyframes availability-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px var(--color-tint), 0 0 8px rgb(184 255 87 / 20%); }
+  50% { transform: scale(1.16); box-shadow: 0 0 0 8px transparent, 0 0 16px rgb(184 255 87 / 50%); }
+}
 .verification .availability { display: none; }
 .action, .icon-button {
   min-width: var(--target);
@@ -109,26 +115,51 @@
   transition: transform var(--time-action) var(--ease-settle), background-color var(--time-contact), color var(--time-contact);
 }
 .action svg { width: var(--icon); height: var(--icon); flex: none; }
-.masthead .primary { padding-inline: 11px; transition-duration: var(--time-contact); }
+.masthead .primary {
+  padding-inline: 11px;
+  transition: transform var(--time-contact) var(--ease-settle), box-shadow var(--time-contact) var(--ease-settle);
+}
+.masthead .primary svg { transition: transform var(--time-contact) var(--ease-settle); }
 .action.secondary {
   background: transparent;
   color: var(--color-foreground);
   border: 1px solid var(--color-border);
 }
-.action:is(:hover, :focus-visible) {
+.footer-links .action:is(:hover, :focus-visible) {
   transform: translateY(-3px);
   background: var(--color-foreground);
   color: var(--color-ink);
 }
-.masthead .primary:is(:hover, :focus-visible) { transform: translateY(-2px); }
+.masthead .primary:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgb(184 255 87 / 16%);
+}
+.masthead .primary:focus-visible svg { transform: translate(2px, -2px); }
+@media (hover: hover) and (pointer: fine) {
+  .masthead .primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgb(184 255 87 / 16%);
+  }
+  .masthead .primary:hover svg { transform: translate(2px, -2px); }
+}
 .masthead .primary:active, .action:active { transform: none; }
 .bar .icon-button { display: none; margin-left: auto; }
 .menu-lines {
+  position: relative;
   width: 22px;
   height: 10px;
-  border-block: 1px solid;
 }
-.icon-button:is(:hover, :focus-visible, :active) { color: var(--color-accent); }
+.menu-lines::before, .menu-lines::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: currentColor;
+  transition: transform var(--time-action) cubic-bezier(.65, 0, .35, 1);
+}
+.menu-lines::after { transform: translateY(9px); }
+.bar:has(:popover-open) .menu-lines::before { transform: translateY(4.5px) rotate(45deg); }
+.bar:has(:popover-open) .menu-lines::after { transform: translateY(4.5px) rotate(-45deg); }
 #mobile-nav {
   inset: var(--header-height) 0 auto;
   margin: 0;

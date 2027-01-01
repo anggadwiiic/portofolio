@@ -1,3 +1,5 @@
+export const portraitPath = 'media/angga.webp'
+
 export function sitePath(base, path = '') {
   if (!/^\/(?:[\w-]+\/)*$/.test(base)) throw new Error('Use a base like / or /portfolio/')
   return base + path
@@ -32,6 +34,18 @@ export function routesFor({ site, projects }, base = '/', origin = '') {
   }
   add('', site.title, site.description, {
     name: site.name, role: site.role, label: site.sections.work, links,
+    hero: {
+      eyebrow: site.sections.portfolio, introduction: site.hero,
+      work: site.actions.viewWork, about: site.actions.getToKnowMe,
+      pass: site.portrait ? {
+        label: site.lanyard.frontLabel,
+        monogram: site.lanyard.backMonogram,
+        pause: site.lanyard.pauseLabel,
+        enable: site.lanyard.enableLabel,
+        src: sitePath(base, portraitPath),
+        alt: site.portrait.alt,
+      } : null,
+    },
     about: site.aboutHeading,
   })
   for (const project of projects) {

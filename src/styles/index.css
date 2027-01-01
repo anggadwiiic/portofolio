@@ -1,5 +1,7 @@
 @import "tailwindcss" source("../");
 @import "./layout.css";
+@import "./hero.css";
+@import "./pass.css";
 
 @theme static {
   --color-canvas: #080808;
@@ -76,6 +78,9 @@ body {
 main {
   isolation: isolate;
   position: relative;
+}
+
+main:not(:has(.hero)), .hero {
   background:
     radial-gradient(circle at 76% 22%, rgb(184 255 87 / 10%), transparent 22%),
     radial-gradient(circle at 13% 80%, rgb(255 106 61 / 7%), transparent 26%);
