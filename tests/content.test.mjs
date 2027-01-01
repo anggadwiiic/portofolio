@@ -106,7 +106,9 @@ test('preview omits missing files, release requires assets, alternatives and con
   assert.equal(content.site.cv, undefined)
   assert.equal(content.projects[0].cover, undefined)
   const release = { release: true, exists: () => true }
-  assert.throws(() => prepareContent(original, release), /missing coverAlt[\s\S]*unverified contact/)
+  const withoutAlt = fixture(([, project]) => { delete project.coverAlt })
+  assert.throws(() => prepareContent(withoutAlt, release), /missing coverAlt[\s\S]*unverified contact/)
+  assert.throws(() => prepareContent(original, release), /unverified contact/)
   const reviewed = fixture(([site, ...projects]) => {
     site.resourceStatus.verifiedHrefs = site.social.map(item => item.href)
     for (const p of projects) p.coverAlt = 'Test image'
@@ -187,7 +189,9 @@ test('migration retains the 14 original URLs and original project values', () =>
   const urls = values(records).filter(item => String(item).startsWith('https://'))
   assert.equal(urls.length, 14)
   assert.equal(digest(urls), '3328c51dfaf10797ef3ebb797264733df21be2463b76b89be4f53376edc06d54')
-  const fingerprints = records.slice(1).map(({ sections, tools, ...facts }) => {
+  const fingerprints = records.slice(1).map(({ sections, tools, coverAlt, ...facts }) => {
+    assert.equal(typeof coverAlt, 'string')
+    assert.ok(coverAlt.trim().length > 20)
     const blocks = sections.flatMap(section => section.blocks.map(({ type, ...body }) => body))
     return digest(values([facts, blocks]))
   })
