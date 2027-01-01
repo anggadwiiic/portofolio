@@ -9,6 +9,11 @@
   position: relative;
   width: var(--pass-width);
   margin-inline: auto;
+  transition: opacity 280ms var(--ease-settle);
+}
+
+.static-pass[data-waiting="true"] {
+  opacity: 0;
 }
 
 .pass-spacer {

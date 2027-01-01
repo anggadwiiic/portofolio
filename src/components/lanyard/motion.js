@@ -2,42 +2,60 @@ const RAD = Math.PI / 180
 const MAX_DT = 0.05
 const SUBSTEP = 1 / 120
 
-// Damped spring tuned empirically against rizka.works (~15-16% overshoot, ~0.95-1.05s settle).
-const CARD_K = 148
-const CARD_C = 12.6
-const ROT_K = 172
-const ROT_C = 15.0
+// Damped spring calibrated to rizka.works release trajectory (~16% overshoot at ~220ms, ~880ms settle).
+const CARD_K = 264
+const CARD_C = 16.4
+const ROT_K = 228
+const ROT_C = 17.2
 
 const STACK_CONFIG = [
-  { rx: 17 / 214, ry: 14 / 305.7, deg: 7, follow: 0.82, rotFollow: 0.9, k: 112, c: 12.8 },
-  { rx: -13 / 214, ry: 18 / 305.7, deg: -6, follow: 0.56, rotFollow: 0.68, k: 84, c: 11.6 },
+  { rx: 17 / 214, ry: 14 / 305.7, deg: 7, follow: 0.84, rotFollow: 0.9, k: 215, c: 17.5 },
+  { rx: -13 / 214, ry: 18 / 305.7, deg: -6, follow: 0.58, rotFollow: 0.68, k: 165, c: 15.8 },
 ]
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v
 }
 
-function softLimit(v, min, max, knee = 36) {
-  if (v < min) {
-    const over = min - v
-    return min - knee * (1 - Math.exp(-over / knee))
-  }
-  if (v > max) {
-    const over = v - max
-    return max + knee * (1 - Math.exp(-over / knee))
-  }
-  return v
-}
-
 export function dragBounds(metrics) {
   const { width, height, length, slotLeft, viewportWidth, viewportHeight, mobile } = metrics
-  const centerX = slotLeft + width / 2
-  const padX = mobile ? 10 : 18
-  const maxLeft = Math.max(40, Math.min(mobile ? viewportWidth * 0.48 : 340, centerX - width / 2 - padX))
-  const maxRight = Math.max(24, Math.min(mobile ? 110 : 220, viewportWidth - centerX - width / 2 - padX))
-  const maxUp = Math.max(16, Math.min(length - 16, mobile ? 44 : 110))
-  const maxDown = Math.max(60, Math.min(mobile ? 140 : 210, viewportHeight - (72 + length + height) + 60))
-  return { minX: -maxLeft, maxX: maxRight, minY: -maxUp, maxY: maxDown }
+  const rightMargin = Math.max(24, viewportWidth - (slotLeft + width) - (mobile ? 8 : 16))
+  const leftClearance = Math.max(40, slotLeft - (mobile ? 8 : 16))
+
+  if (mobile) {
+    // Keep mobile drag tightly tethered beside headline and clear of CTA buttons.
+    const rxLeft = Math.min(72, Math.max(46, width * 0.5), leftClearance)
+    const rxRight = Math.min(60, Math.max(20, rightMargin))
+    const ryUp = Math.max(20, Math.min(42, length * 0.76))
+    const ryDown = Math.max(58, Math.min(82, height * 0.38))
+    return { rxLeft, rxRight, ryUp, ryDown, maxRot: 6.0 }
+  }
+
+  // Desktop elliptical tether: physically grounded near the right column without sweeping across headline/CTAs.
+  const rxLeft = Math.min(205, Math.max(125, viewportWidth * 0.145), leftClearance)
+  const rxRight = Math.min(185, Math.max(48, rightMargin))
+  const ryUp = Math.max(44, Math.min(86, length * 0.58))
+  const availableDown = Math.max(110, viewportHeight - (72 + length + height) - 48)
+  const ryDown = Math.max(115, Math.min(176, availableDown))
+  return { rxLeft, rxRight, ryUp, ryDown, maxRot: 13.0 }
+}
+
+// Map raw pointer offset into a smooth elliptical envelope with progressive boundary resistance.
+export function constrainOffset(dx, dy, limits) {
+  const rx = dx < 0 ? limits.rxLeft : limits.rxRight
+  const ry = dy < 0 ? limits.ryUp : limits.ryDown
+  const nx = dx / rx
+  const ny = dy / ry
+  const u = Math.hypot(nx, ny)
+  if (u < 1e-6) return { x: 0, y: 0, tension: 0 }
+
+  // Nearly 1:1 tracking inside 62% of reach, then smooth asymptotic resistance up to u = 1.0.
+  const knee = 0.62
+  const mappedU = u <= knee
+    ? u
+    : knee + (1 - knee) * Math.tanh((u - knee) / (1 - knee))
+  const scale = mappedU / u
+  return { x: dx * scale, y: dy * scale, tension: clamp(mappedU, 0, 1) }
 }
 
 export function strapPaths(metrics, state, hoverLift = 0) {
@@ -59,14 +77,14 @@ export function strapPaths(metrics, state, hoverLift = 0) {
   const endX = cx + topDist * sin
   const endY = Math.max(anchorY + 8, cy - topDist * cos)
 
-  const dy = Math.max(24, endY - anchorY)
-  const c1x = anchorX + state.x * 0.08
-  const c1y = anchorY + dy * 0.34
-  const c2x = endX - sin * (dy * 0.24) - state.x * 0.14
-  const c2y = endY - cos * (dy * 0.32)
+  const dy = Math.max(20, endY - anchorY)
+  // Restrained cubic Bezier control points keep believable ribbon tension from the fixed upper anchor.
+  const c1x = anchorX + state.x * 0.1
+  const c1y = anchorY + dy * 0.3
+  const c2x = endX - sin * (dy * 0.18) - state.x * 0.1
+  const c2y = endY - cos * (dy * 0.26)
 
-  // Perpendicular offsets keep ribbon width consistent along the curve.
-  const midAngle = theta * 0.45
+  const midAngle = theta * 0.42
   const mCos = Math.cos(midAngle)
   const mSin = Math.sin(midAngle)
 
@@ -101,7 +119,7 @@ export function createSpringState() {
   }
 }
 
-export function stepSpring(state, dt, dragging) {
+export function stepSpring(state, dt, dragging, maxRot = 13) {
   const clamped = Math.min(Math.max(dt, 0), MAX_DT)
   const steps = Math.max(1, Math.ceil(clamped / SUBSTEP))
   const h = clamped / steps
@@ -110,7 +128,7 @@ export function stepSpring(state, dt, dragging) {
     if (!dragging) {
       const ax = -CARD_K * state.x - CARD_C * state.vx
       const ay = -CARD_K * state.y - CARD_C * state.vy
-      const targetR = clamp(state.x * 0.055 + state.vx * 0.008, -16, 16)
+      const targetR = clamp(state.x * 0.056 + state.vx * 0.0105, -maxRot, maxRot)
       const ar = ROT_K * (targetR - state.r) - ROT_C * state.vr
       state.vx += ax * h
       state.vy += ay * h
@@ -141,13 +159,13 @@ export function stepSpring(state, dt, dragging) {
 
 export function isSettled(state) {
   if (
-    Math.abs(state.x) > 0.08 || Math.abs(state.y) > 0.08 || Math.abs(state.r) > 0.03 ||
-    Math.abs(state.vx) > 0.6 || Math.abs(state.vy) > 0.6 || Math.abs(state.vr) > 0.3
+    Math.abs(state.x) > 0.12 || Math.abs(state.y) > 0.12 || Math.abs(state.r) > 0.05 ||
+    Math.abs(state.vx) > 0.9 || Math.abs(state.vy) > 0.9 || Math.abs(state.vr) > 0.45
   ) return false
   for (const layer of state.stacks) {
     if (
-      Math.abs(layer.x) > 0.08 || Math.abs(layer.y) > 0.08 || Math.abs(layer.r) > 0.03 ||
-      Math.abs(layer.vx) > 0.6 || Math.abs(layer.vy) > 0.6 || Math.abs(layer.vr) > 0.3
+      Math.abs(layer.x) > 0.12 || Math.abs(layer.y) > 0.12 || Math.abs(layer.r) > 0.05 ||
+      Math.abs(layer.vx) > 0.9 || Math.abs(layer.vy) > 0.9 || Math.abs(layer.vr) > 0.45
     ) return false
   }
   return true
@@ -235,12 +253,12 @@ export function mountLanyard(elements, reducedMotion) {
     hoverLift += (targetLift - hoverLift) * Math.min(1, dt * 12)
     if (Math.abs(targetLift - hoverLift) < 0.05) hoverLift = targetLift
 
-    stepSpring(state, dt, Boolean(grab))
+    stepSpring(state, dt, Boolean(grab), limits?.maxRot ?? 13)
     applyTransforms()
 
     const moving = Boolean(grab) || !isSettled(state)
-    if (moving) card.dataset.active = 'true'
-    else delete card.dataset.active
+    if (grab) card.dataset.active = 'true'
+    else if (!moving) delete card.dataset.active
 
     if (moving || hoverLift !== targetLift) {
       rafId = requestAnimationFrame(tick)
@@ -251,9 +269,39 @@ export function mountLanyard(elements, reducedMotion) {
     }
   }
 
+  // Triggered once by Hero entrance so the card drops naturally while keeping the upper strap pinned at y=0.
+  function playEntrance(animate = true) {
+    delete root.dataset.waiting
+    if (!animate || !active || grab) return
+    if (!metrics) measure()
+    const dropY = metrics.mobile
+      ? -Math.max(36, Math.min(54, metrics.length * 0.92))
+      : -Math.max(116, Math.min(146, metrics.length * 0.96))
+    const dropVy = metrics.mobile ? 360 : 540
+    const dropRot = metrics.mobile ? -6.0 : -9.5
+    state.x = 0
+    state.y = dropY
+    state.r = dropRot
+    state.vx = 0
+    state.vy = dropVy
+    state.vr = metrics.mobile ? 10 : 15
+    for (let i = 0; i < state.stacks.length; i++) {
+      const lag = i === 0 ? 0.88 : 0.72
+      state.stacks[i].x = 0
+      state.stacks[i].y = dropY * lag
+      state.stacks[i].r = dropRot * lag
+      state.stacks[i].vx = 0
+      state.stacks[i].vy = dropVy * lag
+      state.stacks[i].vr = 0
+    }
+    applyTransforms()
+    startLoop()
+  }
+
   function onPointerDown(event) {
     if (!active || grab || !event.isPrimary) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    delete root.dataset.waiting
     if (!metrics) measure()
     const rect = card.getBoundingClientRect()
     const localX = clamp((event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2), -1, 1)
@@ -288,9 +336,7 @@ export function mountLanyard(elements, reducedMotion) {
     const dt = Math.max(0.008, (now - grab.lastT) / 1000)
     const rawX = grab.startX + (event.clientX - grab.startClientX)
     const rawY = grab.startY + (event.clientY - grab.startClientY)
-    const nextX = softLimit(rawX, limits.minX, limits.maxX, 34)
-    const kneeY = rawY < limits.minY ? Math.min(24, Math.max(8, metrics.length * 0.25)) : 28
-    const nextY = softLimit(rawY, limits.minY, limits.maxY, kneeY)
+    const { x: nextX, y: nextY } = constrainOffset(rawX, rawY, limits)
 
     const instVx = clamp((nextX - grab.lastX) / dt, -1400, 1400)
     const instVy = clamp((nextY - grab.lastY) / dt, -1200, 1200)
@@ -299,9 +345,11 @@ export function mountLanyard(elements, reducedMotion) {
     state.x = nextX
     state.y = nextY
 
-    // Restrained directional tilt matching reference (~7-8 deg on 120px pull).
-    const lever = grab.localX * 0.015 * (nextY - grab.startY) + grab.localY * 0.015 * (nextX - grab.startX)
-    const targetRot = clamp(nextX * 0.06 + state.vx * 0.0022 + lever, -15, 15)
+    // Restrained directional tilt scaled to desktop vs mobile reference limits.
+    const maxRot = limits.maxRot
+    const rotSlope = metrics.mobile ? 0.056 : 0.062
+    const lever = grab.localX * 0.012 * (nextY - grab.startY) + grab.localY * 0.012 * (nextX - grab.startX)
+    const targetRot = clamp(nextX * rotSlope + state.vx * 0.002 + lever, -maxRot, maxRot)
     state.vr = (targetRot - state.r) / dt
     state.r = targetRot
 
@@ -319,9 +367,9 @@ export function mountLanyard(elements, reducedMotion) {
       try { card.releasePointerCapture(id) } catch {}
     }
     if (withMomentum) {
-      state.vx = clamp(state.vx * 0.35, -700, 700)
-      state.vy = clamp(state.vy * 0.35, -600, 600)
-      state.vr = clamp(state.vr * 0.25, -90, 90)
+      state.vx = clamp(state.vx * 0.28, -560, 560)
+      state.vy = clamp(state.vy * 0.28, -480, 480)
+      state.vr = clamp(state.vr * 0.22, -75, 75)
     } else {
       state.vx = 0
       state.vy = 0
@@ -350,6 +398,7 @@ export function mountLanyard(elements, reducedMotion) {
       endGrab(false)
       hovered = false
       hoverLift = 0
+      delete root.dataset.waiting
       delete card.dataset.active
       stopLoop()
       zeroState(state)
@@ -361,6 +410,12 @@ export function mountLanyard(elements, reducedMotion) {
     measure()
     if (grab) endGrab(false)
     if (!rafId) applyTransforms()
+  }
+
+  let safetyTimer = 0
+  if (document.documentElement.classList.contains('page-boot') && active) {
+    root.dataset.waiting = 'true'
+    safetyTimer = window.setTimeout(() => delete root.dataset.waiting, 1850)
   }
 
   measure()
@@ -382,7 +437,8 @@ export function mountLanyard(elements, reducedMotion) {
   window.addEventListener('orientationchange', onResize)
   reducedMotion.addEventListener('change', onMotionChange)
 
-  return () => {
+  function dispose() {
+    clearTimeout(safetyTimer)
     endGrab(false)
     stopLoop()
     resizeObserver.disconnect()
@@ -397,9 +453,12 @@ export function mountLanyard(elements, reducedMotion) {
     window.removeEventListener('pagehide', onWindowBlur)
     window.removeEventListener('orientationchange', onResize)
     reducedMotion.removeEventListener('change', onMotionChange)
+    delete root.dataset.waiting
     delete card.dataset.active
     card.style.removeProperty('transform')
     stackOne.style.removeProperty('transform')
     stackTwo.style.removeProperty('transform')
   }
+
+  return { dispose, playEntrance }
 }
