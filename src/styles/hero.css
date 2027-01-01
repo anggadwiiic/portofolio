@@ -2,18 +2,34 @@
   html:has(.hero) { scroll-behavior: smooth; }
 }
 
-/* Start the shared entrance with the first styled frame, independently of GSAP. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  body:has(.hero) :is(.masthead, .hero-head, .hero-body) {
-    transition: opacity 880ms var(--ease-settle), transform 880ms var(--ease-settle),
+/* Coordinate initial blur-reveal from frame 0 without flashing visible content before hydration. */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.hero) :is(.masthead, .hero-head) {
+    transition:
+      opacity 880ms var(--ease-settle),
+      transform 880ms var(--ease-settle),
       filter 880ms var(--ease-settle);
   }
-  @starting-style {
-    body:has(.hero):not(:has(:target)) :is(.masthead, .hero-head, .hero-body) {
-      opacity: .65;
-      transform: translateY(14px);
-      filter: blur(4px);
-    }
+  html.page-boot:has(.hero) .masthead,
+  html.page-boot .hero-head {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(14px);
+    will-change: opacity, transform, filter;
+  }
+  html.page-boot .hero-intro {
+    transform: translate3d(0, 10px, 0);
+    filter: blur(4px);
+  }
+  html.page-boot .intro-word {
+    opacity: 0;
+  }
+  html.page-boot .hero-actions {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  html.page-boot .static-pass {
+    opacity: 0;
   }
 }
 
@@ -109,23 +125,26 @@
   font-weight: var(--font-weight-light);
   line-height: var(--leading-copy);
   letter-spacing: -.012em;
-  text-wrap: pretty;
 }
 .intro-phrase {
-  --highlight: transparent;
-  padding-block: .06em .1em;
+  display: inline;
+  padding: .06em .14em .1em;
+  margin-inline: -.08em;
   border-radius: .18em;
-  /* Cloning the decoration disables pretty wrapping in Chromium. */
-  box-decoration-break: slice;
-  background-color: var(--highlight);
-  /* Paint the horizontal inset outside each line without changing the wrap points. */
-  box-shadow: -.16em 0 var(--highlight), .16em 0 var(--highlight);
-  transition: background-color 240ms var(--ease-settle), color 240ms var(--ease-settle),
-    box-shadow 240ms var(--ease-settle);
+  background-color: transparent;
+  color: inherit;
+  cursor: default;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 240ms var(--ease-settle), color 240ms var(--ease-settle);
+}
+.intro-phrase .intro-word {
+  display: inline;
+  color: inherit;
 }
 @media (hover: hover) and (pointer: fine) {
   .intro-phrase:hover {
-    --highlight: #b9fc56;
+    background-color: #b9fc56;
     color: #1b1b1b;
   }
 }

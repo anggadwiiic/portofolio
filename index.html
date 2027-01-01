@@ -6,6 +6,13 @@
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-standard-normal.woff2" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/dm-mono/files/dm-mono-latin-500-normal.woff2" />
     <link rel="icon" href="data:," />
+    <script>
+      if (!matchMedia('(prefers-reduced-motion:reduce)').matches && !location.hash &&
+          performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+        document.documentElement.classList.add('page-boot');
+        setTimeout(() => document.documentElement.classList.remove('page-boot'), 1800);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

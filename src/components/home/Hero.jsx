@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useCallback, useEffect, useRef } from 'react'
 import { ArrowDownRight } from '@phosphor-icons/react/dist/ssr/ArrowDownRight'
 import { Button, Container } from '../layout/Controls.jsx'
 import Lanyard from '../lanyard/Lanyard.jsx'
@@ -23,6 +23,8 @@ function Introduction({ phrases }) {
 export default function Hero({ page }) {
   const { hero, layout, name, role } = page
   const root = useRef(null)
+  const playPassEntrance = useRef(null)
+  const registerPassEntrance = useCallback(fn => { playPassEntrance.current = fn }, [])
   const surname = name.lastIndexOf(' ')
   const givenWords = name.slice(0, surname).split(' ')
   const surnameText = name.slice(surname + 1)
@@ -35,19 +37,34 @@ export default function Hero({ page }) {
     : [passRole]
 
   useEffect(() => {
+    const html = document.documentElement
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (motion.matches || location.hash || window.scrollY ||
-      performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return
+    const skip = motion.matches || Boolean(location.hash) || window.scrollY > 24 ||
+      performance.getEntriesByType('navigation')[0]?.type === 'back_forward' ||
+      !html.classList.contains('page-boot')
+    if (skip) {
+      html.classList.remove('page-boot')
+      playPassEntrance.current?.(false)
+      return
+    }
 
     let cancelled = false
     let animation
     function stop() {
       cancelled = true
+      html.classList.remove('page-boot')
+      playPassEntrance.current?.(false)
       animation?.revert()
     }
     motion.addEventListener('change', stop)
     import('./entrance.js').then(({ enter }) => {
-      if (!cancelled && !window.scrollY && !location.hash) animation = enter(root.current)
+      if (cancelled) return
+      if (window.scrollY > 24 || location.hash) {
+        html.classList.remove('page-boot')
+        playPassEntrance.current?.(false)
+        return
+      }
+      animation = enter(root.current, () => playPassEntrance.current?.(true))
     }).catch(stop)
     return () => {
       motion.removeEventListener('change', stop)
@@ -85,7 +102,13 @@ export default function Hero({ page }) {
           </div>
         </div>
         {hero.pass && (
-          <Lanyard pass={hero.pass} year={layout.year} nameLines={nameLines} roleLines={passRoleLines} />
+          <Lanyard
+            pass={hero.pass}
+            year={layout.year}
+            nameLines={nameLines}
+            roleLines={passRoleLines}
+            onReady={registerPassEntrance}
+          />
         )}
       </Container>
     </section>
