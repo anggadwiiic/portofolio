@@ -2,6 +2,10 @@
 @import "./layout.css";
 @import "./hero.css";
 @import "./pass.css";
+@import "./work.css";
+@import "./case.css";
+@import "./case-visuals.css";
+@import "./parcelin-design-system.css";
 
 @theme static {
   --color-canvas: #080808;
