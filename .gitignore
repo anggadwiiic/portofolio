@@ -25,3 +25,8 @@ npm-debug.log*
 
 references/
 /assets/
+/.vscode/
+
+# Private source materials (never commit)
+/sources/
+sources/
