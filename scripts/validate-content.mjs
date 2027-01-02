@@ -44,7 +44,7 @@ function optional(read, fallback) {
 }
 
 function fields(keys, extra = {}) {
-  const schema = { ...Object.fromEntries(keys.split(' ').map(key => [key, text])), ...extra }
+  const schema = { ...Object.fromEntries((keys ? keys.split(' ') : []).map(key => [key, text])), ...extra }
   return (value, path) => {
     requireField(value && typeof value === 'object' && !Array.isArray(value), path, 'expected an object')
     const result = {}
@@ -70,7 +70,8 @@ const siteFields = fields(
     filters: fields('all analysis uiux'),
     sections: fields('portfolio work about leadership education coursework gpa training awards contact'),
     aboutNavigation: fields('about experience education achievements'),
-    caseFacts: fields('role period status type domain tools'),
+    caseFacts: fields('client role period status type domain tools'),
+    caseStudy: fields('eyebrow context audience scope takeaway finding implication resources fullscreen exitFullscreen prototypeNote prototypeLoading visitWebsite viewPrototype viewDocument relatedEyebrow relatedHeading allWork selectedRole compareAll before after showDetails hideDetails observation difficulty recommendation evidence userNeed designDecision reconstructed'),
     accessibility: fields('skipToContent home primaryNavigation openMenu closeMenu filterGroup projectCountOne projectCountOther projectLink aboutNavigation chapterNavigation socialNavigation'),
     lanyard: fields('frontLabel role'),
     portrait: fields('alt', { src: image }),
@@ -86,6 +87,30 @@ const siteFields = fields(
 
 const figure = fields('alt', { src: image, caption: optional(text) })
 const points = fields('type', { items: list(text), title: optional(text) })
+
+function prototypeUrl(value, path) {
+  const parsed = new URL(url(value, path))
+  requireField(parsed.origin === 'https://www.figma.com' &&
+    /^\/proto\/[a-zA-Z0-9]+(?:\/[\w.-]+)?\/?$/.test(parsed.pathname), path, 'expected a Figma prototype')
+  for (const key of ['node-id', 'starting-point-node-id', 'page-id']) {
+    const ids = parsed.searchParams.getAll(key)
+    requireField(ids.length <= 1 && ids.every(id => /^\d+[:-]\d+$/.test(id)), path, 'invalid Figma node')
+  }
+  return value
+}
+
+function embeddedPrototype({ title, href }) {
+  const source = new URL(href)
+  const embed = new URL(source.pathname, 'https://embed.figma.com')
+  embed.searchParams.set('embed-host', 'angga-portfolio')
+  for (const key of ['node-id', 'starting-point-node-id', 'page-id']) {
+    if (source.searchParams.has(key)) embed.searchParams.set(key, source.searchParams.get(key))
+  }
+  embed.searchParams.set('scaling', 'scale-down')
+  embed.searchParams.set('content-scaling', 'fixed')
+  return { type: 'prototype', title, embedUrl: embed.href, allowFullscreen: true }
+}
+
 const blockReaders = {
   summary: fields('type'),
   paragraph: fields('type text', { title: optional(text) }),
@@ -95,10 +120,115 @@ const blockReaders = {
   }),
   list: points,
   findings: points,
+  synthesis: fields('type title attribution', { items: list(fields('finding implication')) }),
+  prototype: fields('type title', { href: prototypeUrl }),
   metrics: points,
   image: figure,
   diagram: figure,
   resources: fields('type', { links: list(fields('label', { href: url })) }),
+  workflow: fields('type', {
+    eyebrow: optional(text),
+    title: optional(text),
+    lead: optional(text),
+    note: optional(text),
+    stat: optional(fields('value label source', { context: optional(text) })),
+    steps: optional(list(fields('label text', { icon: optional(text) }))),
+  }),
+  'problem-goal': fields('type', {
+    problems: list(fields('title text', { icon: optional(text) })),
+    goal: fields('eyebrow title text'),
+  }),
+  stakeholders: fields('type hubLabel', {
+    hubSub: optional(text),
+    prompt: optional(text),
+    roles: list(fields('id label short title summary detail', { scope: optional(text) })),
+  }),
+  comparison: fields('type', {
+    beforeLabel: optional(text),
+    afterLabel: optional(text),
+    items: list(fields('topic before after', { icon: optional(text), detail: optional(text) })),
+  }),
+  checkpoints: fields('type', {
+    eyebrow: optional(text),
+    prompt: optional(text),
+    badge: optional(text),
+    steps: list(fields('label title text', { detail: optional(text), tag: optional(text) })),
+    outputs: optional(list(fields('title text', { icon: optional(text) }))),
+  }),
+  categories: fields('type', {
+    prompt: optional(text),
+    groups: list(fields('id label', {
+      summary: optional(text),
+      badge: optional(text),
+      note: optional(text),
+      items: list(fields('title text')),
+    })),
+  }),
+  deliverables: fields('type', {
+    status: optional(text),
+    items: list(fields('value label tag', { detail: optional(text) })),
+    highlights: optional(list(text)),
+  }),
+  team: fields('type headline', {
+    note: optional(text),
+    disciplines: list(fields('name', {
+      role: optional(text),
+      highlight: optional((v, p) => {
+        requireField(typeof v === 'boolean', p, 'expected a boolean')
+        return v
+      }),
+    })),
+  }),
+  'findings-grid': fields('type', {
+    title: optional(text),
+    items: list(fields('title text', { icon: optional(text) })),
+  }),
+  'evidence-map': fields('type title attribution', {
+    badge: optional(text),
+    prompt: optional(text),
+    items: list(fields('id topic evidence finding need decision')),
+  }),
+  'findings-explorer': fields('type sessionSummary disclaimer', {
+    prompt: optional(text),
+    items: list(fields('id label title observation difficulty recommendation')),
+  }),
+  'annotated-cover': fields('type', {
+    caption: optional(text),
+    callouts: list(fields('title text', { icon: optional(text) })),
+    boundary: optional(fields('title text')),
+  }),
+  artifacts: fields('type', {
+    layout: optional((value, path) => {
+      requireField(['grid', 'wide', 'phones', 'single'].includes(text(value, path)), path, 'invalid gallery layout')
+      return value
+    }),
+    note: optional(text),
+    items: list(fields('alt', {
+      src: image,
+      title: optional(text),
+      caption: optional(text),
+      surface: optional((value, path) => {
+        requireField(['dark', 'light'].includes(text(value, path)), path, 'invalid artifact surface')
+        return value
+      }),
+    })),
+  }),
+  'evidence-findings': fields('type', {
+    items: list(fields('title finding recommendation', {
+      media: optional(fields('alt', {
+        src: image,
+        caption: optional(text),
+      })),
+    })),
+  }),
+  'design-system': fields('type title', {
+    attribution: optional(text),
+    gridScreen: optional(fields('alt', { src: image })),
+    productMedia: optional(fields('', {
+      ready: fields('alt', { src: image }),
+      preorder: fields('alt', { src: image }),
+    })),
+  }),
 }
 
 function readBlock(value, path) {
@@ -143,9 +273,11 @@ const projectFields = fields(
     coverAlt: optional(text),
     pageTitle: optional(text),
     pageDescription: optional(text),
+    client: optional(text),
     type: optional(text),
     domain: optional(text),
     tools: optional(list(text)),
+    document: optional(fields('label', { src: asset(/\.pdf$/i) })),
     sections: readSections,
     media: optional(list(figure, 0), []),
     links,
@@ -178,6 +310,10 @@ export function validateContent(blocks) {
     requireField(!slugs.has(slug), path, 'duplicate slug')
     requireField(!orders.has(order), path, 'duplicate order')
     requireField(categories.every(c => ['analysis', 'design', 'research'].includes(c)), path, 'invalid categories')
+    if (project.document) {
+      requireField(new RegExp(`^assets/${slug}/case/[a-z0-9-]+-public\\.pdf$`).test(project.document.src),
+        path + '.document.src', 'expected a sanitized public PDF inside assets/<slug>/case/')
+    }
     slugs.add(slug)
     orders.add(order)
     projects.push(project)
@@ -187,23 +323,25 @@ export function validateContent(blocks) {
   const verified = new Set(list(url, 0)(record.resourceStatus?.verifiedHrefs, policy))
   const sectionLinks = projects.flatMap(p => p.sections)
     .filter(item => item.visibility === 'public')
-    .flatMap(item => item.blocks.flatMap(block => block.links ?? []))
+    .flatMap(item => item.blocks.flatMap(block => block.type === 'prototype' ? [block] : block.links ?? []))
   const resources = [...sectionLinks, ...site.social, ...site.training, ...projects.flatMap(p => p.links)]
   const known = new Set(resources.map(item => item.href).filter(Boolean))
   for (const href of verified) requireField(known.has(href), policy, 'stale verification entry')
 
   const approved = item => verified.has(item.href)
+  const publicLink = item => approved(item) && !/^https:\/\/(?:www\.|embed\.)?figma\.com\/proto\//i.test(item.href)
   site.social = site.social.filter(approved)
   for (const course of site.training) if (!approved(course)) delete course.href
   for (const project of projects) {
-    project.links = project.links.filter(approved)
+    project.links = project.links.filter(publicLink)
     project.sections = project.sections
       .filter(item => item.visibility === 'public')
       .map(({ visibility, ...item }) => {
-        item.blocks = item.blocks.filter(block => {
-          if (block.type !== 'resources') return true
-          block.links = block.links.filter(approved)
-          return block.links.length > 0
+        item.blocks = item.blocks.flatMap(block => {
+          if (block.type === 'prototype') return approved(block) ? [embeddedPrototype(block)] : []
+          if (block.type !== 'resources') return [block]
+          const links = block.links.filter(publicLink)
+          return links.length ? [{ type: 'resources', links }] : []
         })
         return item
       })

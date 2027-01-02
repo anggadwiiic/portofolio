@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { checkContent, loadContent, source } from './scripts/content.mjs'
-import { portraitPath, routesFor } from './scripts/routes.mjs'
+import { portraitPath, publicDocuments, publicMedia, routesFor } from './scripts/routes.mjs'
 
 function notFound(res) {
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' })
@@ -16,15 +16,21 @@ function developmentPages(server) {
     const path = req.url.split('?')[0].replace(/\/index\.html$/, '/')
     if (!['GET', 'HEAD'].includes(req.method)) return next()
     try {
-      if (path === '/' + portraitPath) {
-        const { portrait } = loadContent().content.site
-        if (!portrait) return notFound(res)
-        const bytes = await readFile(portrait.src)
-        res.writeHead(200, { 'Content-Type': 'image/webp', 'Cache-Control': 'no-cache' })
+      const media = path.startsWith('/media/')
+      if (!media && path.includes('.')) return next()
+      const { content } = loadContent()
+      const files = await publicMedia(content.projects)
+      const docs = publicDocuments(content.projects)
+      if (media) {
+        const key = path.slice(1)
+        const item = files.get(key) ?? docs.get(key)
+        const file = path === '/' + portraitPath ? content.site.portrait?.src : item?.source
+        if (!file) return notFound(res)
+        const bytes = await readFile(file)
+        res.writeHead(200, { 'Content-Type': item?.mime ?? 'image/webp', 'Cache-Control': 'no-cache' })
         return res.end(bytes)
       }
-      if (path.includes('.')) return next()
-      const routes = routesFor(loadContent().content, server.config.base, process.env.SITE_ORIGIN)
+      const routes = routesFor(content, server.config.base, process.env.SITE_ORIGIN, files, docs)
       const page = routes.get(path.endsWith('/') ? path : path + '/')
       if (!page) return notFound(res)
       const template = await server.transformIndexHtml('/index.html', await readFile('index.html', 'utf8'))
@@ -56,6 +62,16 @@ const contentChecks = {
     if (config.command === 'build') checkContent()
   },
   configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      let path
+      try {
+        path = decodeURIComponent(req.url.split('?')[0]).replaceAll('\\', '/')
+      } catch {
+        return notFound(res)
+      }
+      if (/(^|\/)sources(\/|$)/i.test(path)) return notFound(res)
+      next()
+    })
     validatePreview()
     server.watcher.add(source)
     return () => server.middlewares.use(developmentPages(server))
@@ -87,7 +103,7 @@ export default defineConfig({
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
         '**/.git/**', '**/.agents/**', '**/.codex/**', '**/*.[mM][dD]',
         '**/assets/**', '**/scripts/**', '**/tests/**',
-        '**/.build/**',
+        '**/.build/**', '**/references/**', '**/sources/**',
       ],
     },
   },
