@@ -12,8 +12,8 @@ const fence = '```'
 const encode = items => items.map(item => fence + 'json\n' + JSON.stringify(item) + '\n' + fence).join('\n')
 const preview = markdown => prepareContent(markdown, { exists: () => false })
 
-function processBlock(project) {
-  return project.sections.flatMap(section => section.blocks).find(block => block.type === 'process')
+function checkpointBlock(project) {
+  return project.sections.flatMap(section => section.blocks).find(block => block.type === 'checkpoints')
 }
 
 function fixture(change) {
@@ -52,9 +52,11 @@ for (const [name, change, pattern] of [
   ['invalid order', r => r[1].order = '1', /order/],
   ['missing role', r => delete r[1].role, /block 2, opening line 4.role/],
   ['category', r => r[1].categories = ['other'], /categories/],
-  ['empty process', r => processBlock(r[1]).steps = [], /steps/],
-  ['step label', r => processBlock(r[1]).steps[0].label = '', /label/],
+  ['empty process', r => r[1].sections[0].blocks.push({ type: 'process', title: 'T', label: 'L', steps: [] }), /steps/],
+  ['step label', r => checkpointBlock(r[2]).steps[0].label = '', /label/],
   ['navigation', r => delete r[0].navigation.menu, /navigation.menu/],
+  ['case facts client', r => delete r[0].caseFacts.client, /caseFacts.client/],
+  ['case study labels', r => delete r[0].caseStudy.fullscreen, /caseStudy.fullscreen/],
   ['empty introduction', r => r[0].hero = [], /hero/],
   ['blank phrase', r => r[0].hero[1] = ' ', /hero/],
   ['accessible placeholder', r => r[0].accessibility.projectLink = 'Open', /projectLink/],
@@ -67,13 +69,15 @@ for (const [name, change, pattern] of [
   ['encoded path', r => r[1].cover = 'assets/%2e%2e/x.webp', /asset path/],
   ['absolute path', r => r[0].cv = 'C:/private.pdf', /asset path/],
   ['file type', r => r[0].portrait.src = 'assets/profile/script.js', /asset path/],
+  ['unapproved project pdf', r => r[2].document = { label: 'SKPL', src: 'assets/docutrack/case/SKPL.pdf' }, /sanitized public PDF/],
+  ['private source pdf', r => r[2].document = { label: 'SKPL', src: 'sources/docutrack/SKPL.pdf' }, /asset path/],
 ]) {
   test('rejects ' + name, () => assert.throws(() => preview(fixture(change)), pattern))
 }
 
 test('nested public allowlist and exact verification', () => {
-  const input = fixture(([site, project]) => {
-    site.internal = site.navigation.notes = processBlock(project).steps[0].secret = 'PRIVATE'
+  const input = fixture(([site, project, docutrack]) => {
+    site.internal = site.navigation.notes = checkpointBlock(docutrack).steps[0].secret = 'PRIVATE'
     site.resourceStatus.verifiedHrefs = [project.links[0].href]
     project.links[0].notes = 'PRIVATE'
   })
@@ -83,7 +87,12 @@ test('nested public allowlist and exact verification', () => {
   assert.equal(json.match(/https:/g).length, 1)
   assert.deepEqual(content.projects[0].links, [records[1].links[0]])
   assert.equal(content.site.training[0].title, records[0].training[0].title)
-  assert.doesNotMatch(JSON.stringify(preview(original).content), /https:/)
+  const unverified = preview(fixture(([site]) => { site.resourceStatus.verifiedHrefs = [] })).content
+  assert.doesNotMatch(JSON.stringify(unverified), /https:/)
+  const live = JSON.stringify(preview(original).content)
+  assert.match(live, /https:\/\/sipelab\.vercel\.app\//)
+  assert.equal((live.match(/https:\/\/embed\.figma\.com\/proto\//g) ?? []).length, 2)
+  assert.doesNotMatch(live, /linkedin\.com|github\.com|drive\.google\.com|figma\.com\/deck|www\.figma\.com/)
 })
 
 test('project addition, sorting, optional fields and removal', () => {
@@ -96,15 +105,18 @@ test('project addition, sorting, optional fields and removal', () => {
   const { projects } = preview(input).content
   assert.equal(projects.length, 5)
   assert.equal(projects[0].slug, 'new-case')
-  assert.equal(preview(encode(records.slice(0, 2))).content.projects.length, 1)
-  assert.equal(preview(encode(records.slice(0, 1))).content.projects.length, 0)
+  const noVerified = records.map((r, i) => i === 0 ? { ...r, resourceStatus: { verifiedHrefs: [] } } : r)
+  assert.equal(preview(encode(noVerified.slice(0, 2))).content.projects.length, 1)
+  assert.equal(preview(encode(noVerified.slice(0, 1))).content.projects.length, 0)
 })
 
 test('preview omits missing files, release requires assets, alternatives and contacts', () => {
   const { missing, content } = preview(original)
-  assert.equal(missing.length, 6)
+  assert.ok(missing.includes(records[0].cv))
+  assert.ok(missing.includes(records[1].cover))
   assert.equal(content.site.cv, undefined)
   assert.equal(content.projects[0].cover, undefined)
+  assert.equal(content.projects[1].document, undefined)
   const release = { release: true, exists: () => true }
   const withoutAlt = fixture(([, project]) => { delete project.coverAlt })
   assert.throws(() => prepareContent(withoutAlt, release), /missing coverAlt[\s\S]*unverified contact/)
@@ -148,8 +160,9 @@ test('case navigation follows visible sections in numeric order', () => {
   assert.deepEqual(projects[0].navigation, [
     { id: 'background', label: 'Background' }, { id: 'last', label: 'Short label' },
   ])
-  assert.doesNotMatch(JSON.stringify(projects), /SECRET|Learnings|visibility/)
-  assert.equal(preview(fixture(([, p]) => p.sections.pop())).content.projects[0].sections.length, 5)
+  assert.doesNotMatch(JSON.stringify(projects), /SECRET|Learnings|"visibility":/)
+  assert.equal(preview(fixture(([, p]) => p.sections.pop())).content.projects[0].sections.length,
+    records[1].sections.length - 1)
 })
 
 for (const [reason, change, pattern] of [
@@ -169,36 +182,136 @@ for (const [reason, change, pattern] of [
 }
 
 test('optional media and resources cannot leave empty navigation entries', () => {
-  const data = fixture(([, p]) => {
+  const data = fixture(([site, p]) => {
+    site.resourceStatus.verifiedHrefs = []
     p.sections[0].blocks = [
       { type: 'image', src: 'assets/photo.png', alt: 'Test' },
       { type: 'resources', links: p.links },
     ]
   })
-  assert.equal(preview(data).content.projects[0].navigation[0].id, 'problem-goals')
+  assert.equal(preview(data).content.projects[0].navigation[0].id, 'problem-objectives')
   const { content } = prepareContent(data, { exists: () => true })
   assert.equal(content.projects[0].sections[0].blocks.length, 1)
 })
 
-test('migration retains the 14 original URLs and original project values', () => {
-  // Compare the pre-migration values without storing a second copy of the editorial source.
+test('case architecture retains the original 14 destinations and reviewed case values', () => {
   function values(item) {
     return typeof item === 'object' ? Object.values(item).flatMap(values) : [item]
   }
   const digest = items => createHash('sha256').update(JSON.stringify(items.sort())).digest('hex')
-  const urls = values(records).filter(item => String(item).startsWith('https://'))
+  const [{ resourceStatus, ...siteNoStatus }, ...projects] = records
+  const urls = values([siteNoStatus, ...projects]).filter(item => String(item).startsWith('https://'))
   assert.equal(urls.length, 14)
   assert.equal(digest(urls), '3328c51dfaf10797ef3ebb797264733df21be2463b76b89be4f53376edc06d54')
-  const fingerprints = records.slice(1).map(({ sections, tools, coverAlt, ...facts }) => {
+  assert.equal(resourceStatus.verifiedHrefs.length, 3)
+  assert.ok(resourceStatus.verifiedHrefs.includes('https://sipelab.vercel.app/'))
+  const fingerprints = projects.map(({ sections, tools, coverAlt, ...facts }) => {
     assert.equal(typeof coverAlt, 'string')
     assert.ok(coverAlt.trim().length > 20)
     const blocks = sections.flatMap(section => section.blocks.map(({ type, ...body }) => body))
     return digest(values([facts, blocks]))
   })
   assert.deepEqual(fingerprints, [
-    'd4733f975377337e3046de5d00d7425f6c2a6e38a47eedbd286878c2d87807fa',
-    '77bcf1289cffc5060f9ab2384929e3cb4ab99aa250811761de013931436bd120',
-    'd1f12889f140e1a5fd041eb605130efd930347f94bda8f837faacf8cc126cbf0',
-    '2d5bfa023fd87af0898f18c6a5e69924ba68c1d29edeb825d3a9b547239ca7fd',
+    'c2cb61313c01a9c6c769c344f4ea97b9f6800467833eab93ad218a30f8a72bb9',
+    '5bacc348215b68fab428a688de6b6744fe42ee18ff41ff1e38c143c0e3a4d310',
+    'e51eeeda51584df38921b6c98696e612417254b19084be2a574e2260c6dad1c8',
+    'd15e7f449e6e0fe0ea89771db71356fc772f886115e17f963d8a44093eabb984',
   ])
+})
+
+test('case claims distinguish personal work, team research and seller observations', () => {
+  const { site, projects } = preview(original).content
+  const [lab, docs, fire, seller] = projects.map(item => JSON.stringify(item))
+  assert.equal(projects[0].sections.length, 8)
+  assert.match(lab, /Balai PPMHKP Surabaya II/)
+  assert.match(lab, /Laboratory Service Digitalization/)
+  assert.match(lab, /No Request Tracking/)
+  assert.match(lab, /Repetitive Data Entry/)
+  assert.match(lab, /Paper Dependency/)
+  assert.match(lab, /Fragmented Workflows/)
+  assert.match(lab, /all 4 UML Use Case Diagrams and 22 Use Case Specifications/i)
+  assert.match(lab, /Functional Demo/)
+  assert.doesNotMatch(lab, /five roles|5 stakeholder/)
+  assert.match(docs, /6 functional requirements, 5 non-functional/)
+  assert.match(docs, /all UML diagrams/i)
+  assert.match(docs, /Pending/)
+  assert.match(fire, /KARHUTLA/)
+  assert.match(fire, /West Kalimantan/)
+  assert.match(fire, /802\.17 Hectares/)
+  assert.match(fire, /11 Members Across 4 Disciplines/)
+  assert.match(fire, /volunteer firefighter from a private fire brigade in Pontianak/)
+  assert.match(fire, /Reconstructed from verified interview evidence/)
+  assert.doesNotMatch(fire, /prototype|learnings|\bfigma\b/i)
+  assert.match(seller, /three sellers and three buyers/)
+  assert.match(seller, /FAQ Settings Placement/)
+  assert.match(seller, /Add Product Discoverability/)
+  assert.match(seller, /Shipping Option Clarity/)
+  assert.match(seller, /shared design system created collaboratively by the team/)
+  assert.doesNotMatch(seller, /\bSUS\b|Maze|six user interviews|\.xlsx|Select a finding|06 Moderated Sessions|Proposed improvements for the next iteration/i)
+  const homeCopy = JSON.stringify([site.hero, site.workIntro, site.aboutHeading, site.about, site.description])
+  for (const json of [homeCopy, lab, docs, fire, seller]) {
+    assert.doesNotMatch(json, /\b(I|My|Me|Myself|We|Our|Us|my|me|myself|we|our|us)\b/)
+    assert.doesNotMatch(json, /\u2014/)
+  }
+  // Public case study copy punctuation rules: no colons or semicolons in authored text.
+  function scanStrings(node) {
+    if (typeof node === 'string') return [node]
+    if (Array.isArray(node)) return node.flatMap(scanStrings)
+    if (node && typeof node === 'object') {
+      return Object.entries(node)
+        .filter(([k]) => !['type', 'src', 'href', 'embedUrl', 'icon', 'id', 'slug'].includes(k))
+        .flatMap(([, v]) => scanStrings(v))
+    }
+    return []
+  }
+  for (const project of projects) {
+    for (const value of scanStrings(project)) {
+      assert.doesNotMatch(value, /[:;]/, project.slug + ': ' + value)
+    }
+  }
+})
+
+test('prototype chapters require exact approval and emit only sanitized embed settings', () => {
+  const draft = preview(fixture(([site]) => {
+    site.resourceStatus.verifiedHrefs = []
+  })).content
+  const approved = preview(fixture(([site, ...projects]) => {
+    for (const project of projects) {
+      const block = project.sections.find(section => section.id === 'prototype')?.blocks[0]
+      if (!block) continue
+      block.secret = 'PRIVATE'
+      if (!site.resourceStatus.verifiedHrefs.includes(block.href)) {
+        site.resourceStatus.verifiedHrefs.push(block.href)
+      }
+      project.links.push({ label: 'duplicate', href: block.href })
+    }
+  })).content
+  for (const index of [1, 3]) {
+    assert.ok(!draft.projects[index].navigation.some(item => item.id === 'prototype'))
+    const p = approved.projects[index]
+    assert.ok(p.navigation.some(item => item.id === 'prototype'))
+    const block = p.sections.find(item => item.id === 'prototype').blocks[0]
+    const url = new URL(block.embedUrl)
+    assert.equal(url.origin, 'https://embed.figma.com')
+    assert.ok(url.searchParams.get('embed-host') && url.searchParams.get('starting-point-node-id'))
+    assert.ok(block.allowFullscreen && block.title)
+    assert.doesNotMatch(JSON.stringify(p), /PRIVATE|duplicate|www\.figma|[?&]t=|viewport=/)
+  }
+})
+
+test('rejects non-prototype URLs and malformed Figma node parameters', () => {
+  for (const href of ['https://www.figma.com.example.org/proto/abc', 'https://www.figma.com/board/abc',
+    'https://www.figma.com/proto/abc?node-id=bad', 'https://www.figma.com/proto/abc?node-id=1-2&node-id=2-3']) {
+    assert.throws(() => preview(fixture(([, , project]) => {
+      project.sections.find(item => item.id === 'prototype').blocks[0].href = href
+    })), /Figma/)
+  }
+})
+
+test('research synthesis requires attribution and strips unlisted evidence fields', () => {
+  const change = fn => fixture(([, , , p]) => fn(p.sections.find(s => s.id === 'research-synthesis').blocks.find(b => b.type === 'evidence-map')))
+  assert.throws(() => preview(change(b => delete b.attribution)), /attribution/)
+  assert.throws(() => preview(change(b => delete b.items[0].finding)), /finding/)
+  const result = preview(change(b => b.items[0].respondent = 'PRIVATE'))
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE/)
 })
